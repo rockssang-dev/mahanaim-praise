@@ -218,7 +218,7 @@ function slideHtml(x){
   const s=D.songs[x.sid];
   if(x.lyr){const t=s?.lyrics||'';return `<div class="sl"><div class="lyr" style="font-size:${LYZ}px"><h2>${esc(x.t)}</h2>${t.trim()?lyricHtml(t):`<div class="none">${s?.pages?.length?'이 곡은 아직 가사가 없어요. 반주자용으로 악보를 볼 수 있어요.':'이 곡은 악보와 가사가 아직 없어요.'}</div>`}</div></div>`}
   const p=s.pages[x.p];
-  return `<div class="sl"><div class="pg" style="max-width:${Math.max(p.w,900)}px"><img src="img/${esc(p.a)}.jpg" width="${p.w}" height="${p.h}" alt="${esc(x.t)} ${x.p+1}쪽" loading="lazy" decoding="async">${p.n?.length?notesSvg(p.n,{x:0,y:0,w:p.w,h:p.h}):''}</div></div>`;
+  return `<div class="sl"><div class="pg" style="max-width:${Math.max(p.w,900)}px"><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" data-e="e/${esc(p.a)}.bin" width="${p.w}" height="${p.h}" alt="${esc(x.t)} ${x.p+1}쪽" loading="lazy" decoding="async">${p.n?.length?notesSvg(p.n,{x:0,y:0,w:p.w,h:p.h}):''}</div></div>`;
 }
 function openViewer(items,start){
   V.items=items;V.sl=buildSlides(items);
@@ -258,12 +258,20 @@ async function lockWake(){try{wake=await navigator.wakeLock?.request('screen')}c
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&$('#viewer').classList.contains('open'))lockWake()});
 
 /* ---------- data ---------- */
+let EK=null;const ECACHE={};
+async function edec(path){const r=await fetch(path);if(!r.ok)throw new Error('NET');const b=new Uint8Array(await r.arrayBuffer());return crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},EK,b.slice(12))}
+async function eunlock(pw){pw=(pw||'').trim().normalize('NFC');const r=await fetch('e/meta.json',{cache:'no-cache'});if(!r.ok)throw new Error('NET');const m=await r.json();const hx=h=>new Uint8Array(h.match(/../g).map(x=>parseInt(x,16)));const raw=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);const W=await crypto.subtle.deriveKey({name:'PBKDF2',salt:hx(m.salt),iterations:m.iter,hash:'SHA-256'},raw,{name:'AES-GCM',length:256},false,['decrypt']);let mk=null;for(const h of m.slots){const b=hx(h);try{mk=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},W,b.slice(12));break}catch(e){}}if(!mk)throw new Error('PW');EK=await crypto.subtle.importKey('raw',mk,{name:'AES-GCM'},false,['decrypt']);const x=await fetch('e/data.bin',{cache:'no-cache'});if(!x.ok)throw new Error('NET');const b=new Uint8Array(await x.arrayBuffer());return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},EK,b.slice(12))))}
+function efill(){if(!EK)return;for(const im of document.querySelectorAll('img[data-e]')){const p=im.dataset.e;im.removeAttribute('data-e');if(!ECACHE[p])ECACHE[p]=edec(p).then(x=>URL.createObjectURL(new Blob([x],{type:'image/jpeg'})));ECACHE[p].then(u=>{im.src=u}).catch(()=>{delete ECACHE[p];im.dataset.e=p})}}
+new MutationObserver(efill).observe(document.body,{childList:true,subtree:true});
+function lockScreen(msg){$('#main').innerHTML=`<form id="lockf" style="max-width:340px;margin:18vh auto 0;padding:24px;text-align:center"><p style="font-size:17px;font-weight:600;margin:0 0 14px">비밀번호를 입력하세요</p><div style="display:flex;gap:8px"><input id="lockpw" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" style="-webkit-text-security:disc;flex:1;min-width:0;font-size:17px;padding:10px 12px;border:1px solid #bbb;border-radius:10px" required><button style="font-size:16px;padding:10px 16px;border:0;border-radius:10px;background:#2b4a8b;color:#fff">열기</button></div><label style="display:block;margin-top:12px;font-size:14px;opacity:.8"><input id="lockrm" type="checkbox" checked> 이 기기에서 기억하기</label><p id="lockerr" style="color:#c0392b;min-height:1.4em;margin-top:10px">${msg||''}</p></form>`;
+  $('#lockf').addEventListener('submit',async e=>{e.preventDefault();$('#lockerr').textContent='여는 중이에요…';const pw=$('#lockpw').value;try{D=await eunlock(pw);try{$('#lockrm').checked?localStorage.setItem('mh-pw',pw):localStorage.removeItem('mh-pw')}catch{}afterLoad()}catch(x){EK=null;$('#lockerr').textContent=x&&x.message==='PW'?'비밀번호가 맞지 않아요.':(window.crypto&&crypto.subtle?'불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.':'이 브라우저에서는 열 수 없어요. 크롬이나 사파리로 열어 주세요.')}});
+  setTimeout(()=>$('#lockpw')?.focus(),50)}
 async function load(){
-  try{
-    const r=await fetch('data.json',{cache:'no-cache'});D=await r.json();
-  }catch{
-    $('#main').innerHTML='<div class="empty">악보를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</div>';return;
-  }
+  let pw=null;try{pw=localStorage.getItem('mh-pw')}catch{}
+  if(pw){try{D=await eunlock(pw);return afterLoad()}catch(x){EK=null;if(x&&x.message==='PW'){try{localStorage.removeItem('mh-pw')}catch{}}}}
+  lockScreen();
+}
+function afterLoad(){
   const last=store.get('dv','');if(last&&last!==D.v)setTimeout(()=>toast('새 콘티를 받았어요'),400);store.set('dv',D.v);
   const q=new URLSearchParams(location.search),qc=q.get('c');
   if(qc&&D.contis.some(c=>c.id===qc)){CUR=qc;history.replaceState({},'',location.pathname);history.pushState({c:CUR},'');render();
