@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>마하나임 찬양단 콘티</title>
+<meta name="claude:search" content="교회 찬양단이 예배별 찬양 콘티와 악보를 보는 페이지입니다. 날짜를 고르면 곡 순서와 빠르기가 나오고, 아래로 악보가 이어지며 악보를 누르면 전체 화면으로 넘겨 볼 수 있습니다. 찬양 순서표, 콘티 공유 페이지, 악보 모음과 비슷합니다.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbfaf7,#14152b);--ink:light-dark(#1b1c3a,#eceaf5);--sub:light-dark(#5b5d7a,#a9a8c4);--band:#2b2d6e;--acc:#e8604c;--card:light-dark(#fff,#1d1f3d);--line:light-dark(#e4e2ec,#2f3156)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+header{background:var(--band);color:#fff;padding:22px 16px 0}
+.wrap{max-width:900px;margin:0 auto}
+h1{font:700 30px/1.1 "Gowun Batang",serif;margin:0 0 4px}
+.lead{margin:0 0 16px;color:#cfd0f2;font-size:14px}
+.dates{display:flex;gap:8px;overflow-x:auto;padding-bottom:14px;scroll-snap-type:x mandatory}
+.dates button{flex:none;scroll-snap-align:start;border:0;border-radius:14px;padding:9px 14px;min-height:44px;background:#3d3f86;color:#e6e6ff;font:600 14px/1.25 inherit;text-align:left;cursor:pointer}
+.dates button small{display:block;font-weight:400;font-size:12px;opacity:.8}
+.dates button[aria-current=true]{background:var(--acc);color:#fff}
+.dates button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+main{padding:22px 16px 60px}
+.when{font:700 40px/1.05 "Gowun Batang",serif;margin:0}
+.svc{margin:6px 0 18px;color:var(--sub);font-size:16px}
+.svc b{color:var(--acc);font-weight:800}
+ol{list-style:none;margin:0 0 28px;padding:0;border-top:2px solid var(--ink)}
+ol li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:10px;padding:12px 2px;border-bottom:1px solid var(--line)}
+ol li .n{font:800 22px/1 "Noto Sans KR";color:var(--acc)}
+ol li a{color:inherit;text-decoration:none;font-weight:600;font-size:17px}
+ol li .m{font-size:13px;color:var(--sub);white-space:nowrap}
+.song{margin:0 0 30px}
+.song h2{font-size:19px;margin:0 0 10px;display:flex;gap:10px;align-items:baseline}
+.song h2 span{color:var(--acc)}
+.song img{display:block;width:100%;height:auto;background:#fff;border:1px solid var(--line);border-radius:8px;margin-bottom:10px;cursor:zoom-in}
+.lock{max-width:420px;margin:30px auto;display:grid;gap:10px}.lock label{font-weight:600}.lock div{display:flex;gap:8px}.lock input[type=password]{flex:1;font-size:16px;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}.lock button{min-height:44px;padding:0 18px;border:0;border-radius:10px;background:var(--acc);color:#fff;font:600 16px inherit}.lock .rm{font-weight:400;font-size:14px;color:var(--sub)}#err{color:var(--acc);margin:0;min-height:1.4em}
+.none{padding:16px;border:1px dashed var(--line);border-radius:8px;color:var(--sub);font-size:14px}
+#v{position:fixed;inset:0;background:#000;display:none;flex-direction:column;z-index:9}
+#v.on{display:flex}
+#vs{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory}
+#vs figure{flex:0 0 100%;scroll-snap-align:center;margin:0;overflow-y:auto;display:flex;align-items:flex-start;justify-content:center}
+#vs img{width:100%;max-width:1100px;height:auto;background:#fff}
+#vb{display:flex;align-items:center;gap:8px;padding:8px;background:#111;color:#fff}
+#vb button{min-height:44px;min-width:44px;border:0;border-radius:10px;background:#2b2d6e;color:#fff;font:600 15px inherit;padding:0 14px}
+#vt{flex:1;font-size:14px;text-align:center}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style></head><body>
+<header><div class="wrap"><h1>마하나임 찬양단 콘티</h1><p class="lead">단원 전용 페이지예요. 날짜를 누르면 곡 순서와 악보가 나와요. 악보를 누르면 크게 넘겨 볼 수 있어요.</p><nav class="dates" id="dates" aria-label="예배 날짜"></nav></div></header>
+<main class="wrap" id="main"><form id="lock" class="lock"><label for="pw">비밀번호를 입력하세요</label><div><input id="pw" type="password" autocomplete="current-password" required><button>열기</button></div><label class="rm"><input id="rm" type="checkbox" checked> 이 기기에서 기억하기</label><p id="err" role="alert"></p></form></main>
+<div id="v" role="dialog" aria-label="악보 크게 보기"><div id="vs"></div><div id="vb"><button id="vp" aria-label="이전 쪽">‹</button><span id="vt"></span><button id="vn" aria-label="다음 쪽">›</button><button id="vx">닫기</button></div></div>
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const W='일월화수목금토';
+const key=c=>'d'+c.date.replace(/-/g,'')+(c.svc.includes('오후')?'-pm':c.svc.includes('오전')?'-am':'-x');
+const fmt=s=>{const [y,m,d]=s.split('-').map(Number);const w=new Date(y,m-1,d).getDay();return {md:`${m}월 ${d}일`,w:W[w]+'요일',short:`${m}/${d}(${W[w]})`}};
+const svcName=c=>c.svc==='기타'?(c.title.replace(/\s*찬양$/,'')||'특별예배'):c.svc.replace('예배','');
+let D=[],pages=[];
+function today(){const t=new Date();return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')}
+function pick(){const h=location.hash.slice(1);let c=D.find(x=>key(x)===h);if(!c){const t=today();c=D.find(x=>x.date>=t)||D[D.length-1]}return c}
+function render(){
+  if(!K)return;const c=pick();if(!c)return;
+  $('dates').innerHTML=D.map(x=>{const f=fmt(x.date);return `<button data-k="${key(x)}" aria-current="${x===c}">${f.short}<small>${esc(svcName(x))}</small></button>`}).join('');
+  const f=fmt(c.date);pages=[];
+  const theme=c.svc==='기타'?'':c.title.replace(/\s*7곡 순환.*$/,'');
+  $('main').innerHTML=`<p class="when">${f.md} ${f.w}</p><p class="svc"><b>${esc(svcName(c))}</b>${theme?' · '+esc(theme):''}</p>
+  <ol>${c.items.map((it,i)=>`<li><span class="n">${i+1}</span><a href="#${key(c)}" data-s="${i}">${esc(it.t)}</a><span class="m">${esc([it.k,it.m].filter(Boolean).join(' · '))}</span></li>`).join('')}</ol>
+  ${c.items.map((it,i)=>`<section class="song" id="s${i}"><h2><span>${i+1}</span>${esc(it.t)}</h2>${it.img.length?it.img.map(src=>{pages.push({src,t:it.t,n:i+1});return `<img data-e="${esc(src)}" alt="${esc(it.t)} 악보" data-p="${pages.length-1}">`}).join(''):'<div class="none">악보는 아직 준비 중이에요.</div>'}</section>`).join('')}`;
+  document.querySelector('.dates [aria-current=true]')?.scrollIntoView({inline:'center',block:'nearest'});
+  setTimeout(fill,0);
+  $('vs').innerHTML=pages.map(p=>`<figure><img data-e="${esc(p.src)}" alt="${esc(p.t)} 악보"></figure>`).join('');
+}
+$('dates').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;location.hash=b.dataset.k;scrollTo(0,0)});
+$('main').addEventListener('click',e=>{const a=e.target.closest('a[data-s]');if(a){e.preventDefault();$('s'+a.dataset.s)?.scrollIntoView({behavior:'smooth'});return}const im=e.target.closest('img[data-p]');if(im)openV(+im.dataset.p)});
+let cur=0;
+function lab(){const p=pages[cur];$('vt').textContent=p?`${p.n}. ${p.t}  (${cur+1}/${pages.length})`:''}
+function go(i){cur=Math.max(0,Math.min(pages.length-1,i));$('vs').children[cur]?.scrollIntoView({inline:'center',block:'nearest'});lab()}
+function openV(i){$('v').classList.add('on');document.body.style.overflow='hidden';requestAnimationFrame(()=>go(i))}
+function closeV(){$('v').classList.remove('on');document.body.style.overflow=''}
+$('vs').addEventListener('scroll',()=>{const w=$('vs').clientWidth;if(w){cur=Math.round($('vs').scrollLeft/w);lab()}});
+$('vp').onclick=()=>go(cur-1);$('vn').onclick=()=>go(cur+1);$('vx').onclick=closeV;
+addEventListener('keydown',e=>{if(!$('v').classList.contains('on'))return;if(e.key==='ArrowRight')go(cur+1);else if(e.key==='ArrowLeft')go(cur-1);else if(e.key==='Escape')closeV()});
+addEventListener('hashchange',render);
+let K=null;const cache={};
+async function dec(path){const b=new Uint8Array(await (await fetch(path)).arrayBuffer());return crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},K,b.slice(12))}
+async function fill(){for(const im of document.querySelectorAll('img[data-e]')){const p=im.dataset.e;try{if(!cache[p])cache[p]=dec(p).then(x=>URL.createObjectURL(new Blob([x],{type:'image/jpeg'})));im.src=await cache[p];im.removeAttribute('data-e')}catch(e){}}}
+async function unlock(pw){const m=await (await fetch('e/meta.json')).json();const raw=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw.normalize('NFC')),'PBKDF2',false,['deriveKey']);const salt=new Uint8Array(m.salt.match(/../g).map(h=>parseInt(h,16)));K=await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:m.iter,hash:'SHA-256'},raw,{name:'AES-GCM',length:256},false,['decrypt']);D=JSON.parse(new TextDecoder().decode(await dec('e/data.bin')));render()}
+$('lock').addEventListener('submit',async e=>{e.preventDefault();$('err').textContent='여는 중이에요…';const pw=$('pw').value;try{await unlock(pw);try{if($('rm').checked)localStorage.setItem('conti-pw',pw);else localStorage.removeItem('conti-pw')}catch{}}catch(x){$('err').textContent='비밀번호가 맞지 않아요.'}});
+(async()=>{let pw=null;try{pw=localStorage.getItem('conti-pw')}catch{}if(pw){try{await unlock(pw)}catch{try{localStorage.removeItem('conti-pw')}catch{}}}})();
+}
+</script></body></html>
