@@ -44,7 +44,7 @@ ol li .m{font-size:13px;color:var(--sub);white-space:nowrap}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 </style></head><body>
 <header><div class="wrap"><h1>마하나임 찬양단 콘티</h1><p class="lead">단원 전용 페이지예요. 날짜를 누르면 곡 순서와 악보가 나와요. 악보를 누르면 크게 넘겨 볼 수 있어요.</p><nav class="dates" id="dates" aria-label="예배 날짜"></nav></div></header>
-<main class="wrap" id="main"><form id="lock" class="lock"><label for="pw">비밀번호를 입력하세요</label><div><input id="pw" type="password" autocomplete="current-password" required><button>열기</button></div><label class="rm"><input id="rm" type="checkbox" checked> 이 기기에서 기억하기</label><p id="err" role="alert"></p></form></main>
+<main class="wrap" id="main"><form id="lock" class="lock"><label for="pw">비밀번호를 입력하세요</label><div><input id="pw" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" style="-webkit-text-security:disc;text-security:disc" required><button>열기</button></div><label class="rm"><input id="rm" type="checkbox" checked> 이 기기에서 기억하기</label><p id="err" role="alert"></p></form></main>
 <div id="v" role="dialog" aria-label="악보 크게 보기"><div id="vs"></div><div id="vb"><button id="vp" aria-label="이전 쪽">‹</button><span id="vt"></span><button id="vn" aria-label="다음 쪽">›</button><button id="vx">닫기</button></div></div>
 <script>
 {
@@ -81,10 +81,10 @@ $('vp').onclick=()=>go(cur-1);$('vn').onclick=()=>go(cur+1);$('vx').onclick=clos
 addEventListener('keydown',e=>{if(!$('v').classList.contains('on'))return;if(e.key==='ArrowRight')go(cur+1);else if(e.key==='ArrowLeft')go(cur-1);else if(e.key==='Escape')closeV()});
 addEventListener('hashchange',render);
 let K=null;const cache={};
-async function dec(path){const b=new Uint8Array(await (await fetch(path)).arrayBuffer());return crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},K,b.slice(12))}
+async function dec(path){const r=await fetch(path);if(!r.ok)throw new Error('NET');const b=new Uint8Array(await r.arrayBuffer());return crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},K,b.slice(12))}
 async function fill(){for(const im of document.querySelectorAll('img[data-e]')){const p=im.dataset.e;try{if(!cache[p])cache[p]=dec(p).then(x=>URL.createObjectURL(new Blob([x],{type:'image/jpeg'})));im.src=await cache[p];im.removeAttribute('data-e')}catch(e){}}}
-async function unlock(pw){const m=await (await fetch('e/meta.json')).json();const raw=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw.normalize('NFC')),'PBKDF2',false,['deriveKey']);const salt=new Uint8Array(m.salt.match(/../g).map(h=>parseInt(h,16)));K=await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:m.iter,hash:'SHA-256'},raw,{name:'AES-GCM',length:256},false,['decrypt']);D=JSON.parse(new TextDecoder().decode(await dec('e/data.bin')));render()}
-$('lock').addEventListener('submit',async e=>{e.preventDefault();$('err').textContent='여는 중이에요…';const pw=$('pw').value;try{await unlock(pw);try{if($('rm').checked)localStorage.setItem('conti-pw',pw);else localStorage.removeItem('conti-pw')}catch{}}catch(x){$('err').textContent='비밀번호가 맞지 않아요.'}});
+async function unlock(pw){pw=(pw||'').trim().normalize('NFC');const r=await fetch('e/meta.json',{cache:'no-store'});if(!r.ok)throw new Error('NET');const m=await r.json();const raw=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);const salt=new Uint8Array(m.salt.match(/../g).map(h=>parseInt(h,16)));const W=await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:m.iter,hash:'SHA-256'},raw,{name:'AES-GCM',length:256},false,['decrypt']);let mk=null;for(const h of m.slots){const b=new Uint8Array(h.match(/../g).map(x=>parseInt(x,16)));try{mk=await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},W,b.slice(12));break}catch(e){}}if(!mk)throw new Error('PW');K=await crypto.subtle.importKey('raw',mk,{name:'AES-GCM'},false,['decrypt']);D=JSON.parse(new TextDecoder().decode(await dec('e/data.bin')));render()}
+$('lock').addEventListener('submit',async e=>{e.preventDefault();$('err').textContent='여는 중이에요…';const pw=$('pw').value;try{await unlock(pw);try{if($('rm').checked)localStorage.setItem('conti-pw',pw);else localStorage.removeItem('conti-pw')}catch{}}catch(x){K=null;$('err').textContent=x&&x.message==='PW'?'비밀번호가 맞지 않아요.':(window.crypto&&crypto.subtle?'불러오지 못했어요. 잠시 후 다시 눌러 주세요.':'이 브라우저에서는 열 수 없어요. 크롬이나 사파리로 열어 주세요.')}});
 (async()=>{let pw=null;try{pw=localStorage.getItem('conti-pw')}catch{}if(pw){try{await unlock(pw)}catch{try{localStorage.removeItem('conti-pw')}catch{}}}})();
 }
 </script></body></html>
